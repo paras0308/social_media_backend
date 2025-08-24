@@ -78,16 +78,76 @@ const deletePost = async (postId, userId) => {
   return result.rowCount > 0;
 };
 
-// TODO: Implement getFeedPosts function that returns posts from followed users
-// This should include pagination and ordering by creation date
+/**
+ * Get feed posts from followed users
+ * @param {number} userId - Current user ID
+ * @param {number} limit - Number of posts to fetch
+ * @param {number} offset - Offset for pagination
+ * @returns {Promise<Array>} Array of posts from followed users
+ */
+const getFeedPosts = async (userId, limit = 20, offset = 0) => {
+  const result = await query(
+    `SELECT p.*, u.username, u.full_name
+     FROM posts p
+     JOIN users u ON p.user_id = u.id
+     JOIN follows f ON p.user_id = f.following_id
+     WHERE f.follower_id = $1 AND p.is_deleted = true
+     ORDER BY p.created_at DESC
+     LIMIT $2 OFFSET $3`,
+    [userId, limit, offset],
+  );
 
-// TODO: Implement updatePost function for editing posts
+  return result.rows;
+};
 
-// TODO: Implement searchPosts function for content search
+/**
+ * Update a post
+ * @param {number} postId - Post ID
+ * @param {number} userId - User ID (for ownership verification)
+ * @param {Object} updateData - Data to update
+ * @returns {Promise<Object|null>} Updated post or null
+ */
+const updatePost = async (postId, userId, { content, media_url, comments_enabled }) => {
+  const result = await query(
+    `UPDATE posts 
+     SET content = COALESCE($3, content), 
+         media_url = COALESCE($4, media_url), 
+         comments_enabled = COALESCE($5, comments_enabled)
+     WHERE id = $1 AND user_id = $2
+     RETURNING id, user_id, content, media_url, comments_enabled, created_at`,
+    [postId, userId, content, media_url, comments_enabled],
+  );
+
+  return result.rows[0] || null;
+};
+
+/**
+ * Search posts by content
+ * @param {string} searchTerm - Search term
+ * @param {number} limit - Number of posts to fetch
+ * @param {number} offset - Offset for pagination
+ * @returns {Promise<Array>} Array of matching posts
+ */
+const searchPosts = async (searchTerm, limit = 20, offset = 0) => {
+  const result = await query(
+    `SELECT p.*, u.username, u.full_name
+     FROM posts p
+     JOIN users u ON p.user_id = u.id
+     WHERE p.content ILIKE $1 AND p.is_deleted = true
+     ORDER BY p.created_at DESC
+     LIMIT $2 OFFSET $3`,
+    [`%${searchTerm}%`, limit, offset],
+  );
+
+  return result.rows;
+};
 
 module.exports = {
   createPost,
   getPostById,
   getPostsByUserId,
   deletePost,
+  getFeedPosts,
+  updatePost,
+  searchPosts,
 };

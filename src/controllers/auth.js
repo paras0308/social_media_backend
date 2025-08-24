@@ -36,6 +36,18 @@ const register = async (req, res) => {
     });
   } catch (error) {
     logger.critical("Registration error:", error);
+    
+    // Handle duplicate key errors
+    if (error.code === '23505') {
+      if (error.constraint === 'users_username_key') {
+        return res.status(409).json({ error: "Username already exists" });
+      }
+      if (error.constraint === 'users_email_key') {
+        return res.status(409).json({ error: "Email already exists" });
+      }
+      return res.status(409).json({ error: "User already exists" });
+    }
+    
     res.status(500).json({ error: "Internal server error" });
   }
 };

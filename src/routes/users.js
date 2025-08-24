@@ -1,18 +1,44 @@
 const express = require("express");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, optionalAuth } = require("../middleware/auth");
+const {
+  follow,
+  unfollow,
+  getMyFollowing,
+  getMyFollowers,
+  getStats,
+  search,
+  getProfile,
+  getAllUsers,
+} = require("../controllers/users");
 
 const router = express.Router();
 
 /**
  * User-related routes
- * TODO: Implement user routes when follow functionality is added
  */
 
-// TODO: POST /api/users/follow - Follow a user
-// TODO: DELETE /api/users/unfollow - Unfollow a user
-// TODO: GET /api/users/following - Get users that current user follows
-// TODO: GET /api/users/followers - Get users that follow current user
-// TODO: GET /api/users/stats - Get follow stats for current user
-// TODO: POST /api/users/search - Find users by name
+// GET /api/users - Get all users (must come first)
+router.get("/", optionalAuth, getAllUsers);
+
+// GET /api/users/following - Get users that current user follows
+router.get("/following", authenticateToken, getMyFollowing);
+
+// GET /api/users/followers - Get users that follow current user
+router.get("/followers", authenticateToken, getMyFollowers);
+
+// GET /api/users/stats - Get follow stats for current user
+router.get("/stats", authenticateToken, getStats);
+
+// GET /api/users/search - Find users by name
+router.get("/search", optionalAuth, search);
+
+// POST /api/users/follow/:user_id - Follow a user
+router.post("/follow/:user_id", authenticateToken, follow);
+
+// DELETE /api/users/unfollow/:user_id - Unfollow a user
+router.delete("/unfollow/:user_id", authenticateToken, unfollow);
+
+// GET /api/users/:user_id - Get user profile by ID
+router.get("/:user_id", optionalAuth, getProfile);
 
 module.exports = router;

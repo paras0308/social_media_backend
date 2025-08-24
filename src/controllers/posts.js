@@ -3,6 +3,9 @@ const {
   getPostById,
   getPostsByUserId,
   deletePost,
+  getFeedPosts,
+  updatePost,
+  searchPosts,
 } = require("../models/post.js");
 const logger = require("../utils/logger");
 
@@ -128,12 +131,93 @@ const remove = async (req, res) => {
   }
 };
 
-// TODO: Implement getFeed controller for content feed functionality
-// This should return posts from users that the current user follows
+/**
+ * Get content feed from followed users
+ */
+const getFeed = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 20;
+    const offset = (page - 1) * limit;
 
-// TODO: Implement updatePost controller for editing posts
+    const posts = await getFeedPosts(userId, limit, offset);
 
-// TODO: Implement searchPosts controller for searching posts by content
+    res.json({
+      posts,
+      pagination: {
+        page,
+        limit,
+        hasMore: posts.length === limit,
+      },
+    });
+  } catch (error) {
+    logger.critical("Get feed error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+/**
+ * Update a post
+ */
+const update = async (req, res) => {
+  try {
+    const { post_id } = req.params;
+    const userId = req.user.id;
+    const { content, media_url, comments_enabled } = req.validatedData;
+
+    const post = await updatePost(parseInt(post_id), userId, {
+      content,
+      media_url,
+      comments_enabled,
+    });
+
+    if (!post) {
+      return res.status(404).json({ error: "Post not found or unauthorized" });
+    }
+
+    logger.verbose(`User ${userId} updated post ${post_id}`);
+
+    res.json({
+      message: "Post updated successfully",
+      post,
+    });
+  } catch (error) {
+    logger.critical("Update post error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
+
+/**
+ * Search posts by content
+ */
+const search = async (req, res) => {
+  try {
+    const { q: searchTerm } = req.query;
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 20;
+    const offset = (page - 1) * limit;
+
+    if (!searchTerm) {
+      return res.status(400).json({ error: "Search term is required" });
+    }
+
+    const posts = await searchPosts(searchTerm, limit, offset);
+
+    res.json({
+      posts,
+      searchTerm,
+      pagination: {
+        page,
+        limit,
+        hasMore: posts.length === limit,
+      },
+    });
+  } catch (error) {
+    logger.critical("Search posts error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+};
 
 module.exports = {
   create,
@@ -141,4 +225,7 @@ module.exports = {
   getUserPosts,
   getMyPosts,
   remove,
+  getFeed,
+  update,
+  search,
 };

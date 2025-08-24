@@ -60,16 +60,70 @@ const verifyPassword = async (plainPassword, hashedPassword) => {
   return await bcrypt.compare(plainPassword, hashedPassword);
 };
 
-// TODO: Implement findUsersByName function for search functionality
-// This should support partial name matching and pagination
+/**
+ * Find users by name (search functionality)
+ * @param {string} searchTerm - Search term for username or full name
+ * @param {number} limit - Number of users to fetch
+ * @param {number} offset - Offset for pagination
+ * @returns {Promise<Array>} Array of matching users
+ */
+const findUsersByName = async (searchTerm, limit = 20, offset = 0) => {
+  const result = await query(
+    `SELECT id, username, full_name, created_at
+     FROM users
+     WHERE username ILIKE $1 OR full_name ILIKE $1
+     ORDER BY username
+     LIMIT $2 OFFSET $3`,
+    [`%${searchTerm}%`, limit, offset]
+  );
 
-// TODO: Implement getUserProfile function that includes follower/following counts
+  return result.rows;
+};
 
-// TODO: Implement updateUserProfile function for profile updates
+/**
+ * Get user profile with follower/following counts
+ * @param {number} userId - User ID
+ * @returns {Promise<Object|null>} User profile with counts
+ */
+const getUserProfile = async (userId) => {
+  const result = await query(
+    `SELECT 
+       u.id, u.username, u.email, u.full_name, u.created_at,
+       (SELECT COUNT(*) FROM follows WHERE following_id = u.id) as followers_count,
+       (SELECT COUNT(*) FROM follows WHERE follower_id = u.id) as following_count
+     FROM users u
+     WHERE u.id = $1`,
+    [userId]
+  );
+
+  return result.rows[0] || null;
+};
+
+/**
+ * Update user profile
+ * @param {number} userId - User ID
+ * @param {Object} updateData - Data to update
+ * @returns {Promise<Object|null>} Updated user profile
+ */
+const updateUserProfile = async (userId, { full_name, email }) => {
+  const result = await query(
+    `UPDATE users 
+     SET full_name = COALESCE($2, full_name),
+         email = COALESCE($3, email)
+     WHERE id = $1
+     RETURNING id, username, email, full_name, created_at`,
+    [userId, full_name, email]
+  );
+
+  return result.rows[0] || null;
+};
 
 module.exports = {
   createUser,
   getUserByUsername,
   getUserById,
   verifyPassword,
+  findUsersByName,
+  getUserProfile,
+  updateUserProfile,
 };
